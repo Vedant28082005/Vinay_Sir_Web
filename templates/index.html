@@ -2,22 +2,27 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Regression Prediction Tool</title>
-  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Regression Tool</title>
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
-<body class="bg-gradient-to-r from-blue-500 to-indigo-600 min-h-screen flex items-center justify-center">
+
+<body class="bg-gradient-to-r from-blue-500 to-indigo-600 min-h-screen flex items-center justify-center p-4">
   <div class="bg-white rounded-2xl shadow-xl p-8 w-full max-w-2xl">
     <h1 class="text-3xl font-bold text-center mb-6 text-indigo-700">📊 Exam Score Predictor</h1>
 
     <!-- Prediction Form -->
-    <form action="/predict" method="post" class="grid grid-cols-2 gap-4">
+    <form id="predictForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div>
         <label class="block font-semibold">Age</label>
-        <input type="number" name="age" required class="w-full p-2 border rounded-lg">
+        <input type="number" name="age" placeholder="Enter age" required class="w-full p-2 border rounded-lg">
       </div>
       <div>
         <label class="block font-semibold">Study Hours per Week</label>
-        <input type="number" name="study_hours" required class="w-full p-2 border rounded-lg">
+        <input type="number" name="study_hours" placeholder="Enter hours" required class="w-full p-2 border rounded-lg">
       </div>
       <div>
         <label class="block font-semibold">Study Method</label>
@@ -37,16 +42,14 @@
         </select>
       </div>
       <div class="col-span-2">
-        <button type="submit" class="w-full bg-indigo-600 text-white p-3 rounded-lg font-semibold hover:bg-indigo-700">Predict</button>
+        <button type="submit" id="predictBtn" class="w-full bg-indigo-600 text-white p-3 rounded-lg font-semibold hover:bg-indigo-700">
+          Predict
+        </button>
       </div>
     </form>
 
     <!-- Prediction Result -->
-    {% if prediction_text %}
-      <div class="mt-6 p-4 bg-green-100 text-green-800 rounded-lg text-center font-bold">
-        {{ prediction_text }}
-      </div>
-    {% endif %}
+    <div id="result" class="mt-6 p-4 bg-green-100 text-green-800 rounded-lg text-center font-bold hidden"></div>
 
     <!-- Model Metrics -->
     <div class="mt-8">
@@ -59,17 +62,67 @@
       </ul>
     </div>
 
-    <!-- Graphs -->
-    <div class="mt-6 grid grid-cols-2 gap-4">
-      <div class="p-2 border rounded-lg shadow">
-        <img src="{{ url_for('static', filename='pred_vs_actual.png') }}" alt="Predicted vs Actual">
-        <p class="text-center mt-2 font-semibold">Predicted vs Actual</p>
-      </div>
-      <div class="p-2 border rounded-lg shadow">
-        <img src="{{ url_for('static', filename='residual_plot.png') }}" alt="Residual Plot">
-        <p class="text-center mt-2 font-semibold">Residual Plot</p>
-      </div>
+    <!-- Live Graph -->
+    <div class="mt-8">
+      <h2 class="text-xl font-bold text-indigo-700 mb-3">📊 Prediction Trend</h2>
+      <canvas id="predictionChart"></canvas>
     </div>
   </div>
+
+  <script>
+    // Setup Chart.js
+    const ctx = document.getElementById('predictionChart').getContext('2d');
+    const predictionChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [{
+          label: 'Predicted Score',
+          data: [],
+          borderColor: 'rgba(79, 70, 229, 1)',
+          backgroundColor: 'rgba(129, 140, 248, 0.4)',
+          fill: true,
+          tension: 0.3
+        }]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: { beginAtZero: true }
+        }
+      }
+    });
+
+    // Handle form submission via Fetch API
+    document.getElementById("predictForm").addEventListener("submit", async function(e) {
+      e.preventDefault();
+
+      const formData = new FormData(this);
+      const button = document.getElementById("predictBtn");
+      button.disabled = true;
+      button.innerText = "Predicting...";
+
+      const response = await fetch("/predict", {
+        method: "POST",
+        body: formData
+      });
+
+      const result = await response.json();
+
+      // Show prediction
+      const resultDiv = document.getElementById("result");
+      resultDiv.classList.remove("hidden");
+      resultDiv.innerText = "Predicted Score: " + result.prediction;
+
+      // Update chart live
+      predictionChart.data.labels.push(new Date().toLocaleTimeString());
+      predictionChart.data.datasets[0].data.push(result.prediction);
+      predictionChart.update();
+
+      // Reset button
+      button.disabled = false;
+      button.innerText = "Predict";
+    });
+  </script>
 </body>
 </html>

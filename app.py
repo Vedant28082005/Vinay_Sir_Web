@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request
+from flask import Flask, render_template, request, jsonify
 import joblib
 import pandas as pd
 import json
@@ -16,19 +16,23 @@ def home():
 
 @app.route("/predict", methods=["POST"])
 def predict():
+    # Get inputs from form
     age = int(request.form["age"])
     study_method = request.form["study_method"]
     study_hours = int(request.form["study_hours"])
     favorite_subject = request.form["favorite_subject"]
 
-    input_data = pd.DataFrame([[age, study_method, study_hours, favorite_subject]],
-                              columns=["Age", "StudyMethod", "StudyHours", "FavoriteSubject"])
+    # Prepare dataframe
+    input_data = pd.DataFrame(
+        [[age, study_method, study_hours, favorite_subject]],
+        columns=["Age", "StudyMethod", "StudyHours", "FavoriteSubject"]
+    )
 
+    # Run prediction
     prediction = model.predict(input_data)[0]
 
-    return render_template("index.html", 
-                           prediction_text=f"Predicted Exam Score: {prediction:.2f}",
-                           metrics=metrics)
+    # Return as JSON
+    return jsonify({"prediction": round(float(prediction), 2)})
 
 if __name__ == "__main__":
     app.run(debug=True)
